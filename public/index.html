@@ -32,7 +32,7 @@
         <button class="btn-role btn-rashmi" onclick="selectRole('rashmi')">
           <span class="role-emoji">💖</span>
           <span class="role-name">Play as Rashmi</span>
-          <span class="role-desc">Tap to help & heal</span>
+          <span class="role-desc">Use powers to heal, freeze & blast!</span>
         </button>
       </div>
       <p class="title-note">Get well soon, Rashmi! ❤️</p>
@@ -85,7 +85,7 @@
       <div class="heal-meter-label">💝 Love Meter</div>
       <div class="heal-meter-track"><div id="healMeterFill" class="heal-meter-fill"></div></div>
     </div>
-    <div id="rashmiHint" class="rashmi-hint hidden">Tap germs to weaken 👆 | Tap Rahul to boost 💪</div>
+    <div id="rashmiHint" class="rashmi-hint hidden">Tap germs to zap ⚡ | Use powers below! 💫</div>
   </div>
 
   <!-- Gift Shop -->
@@ -150,6 +150,30 @@
       <div id="joystickBase" class="joystick-base"><div id="joystickThumb" class="joystick-thumb"></div></div>
     </div>
     <button id="attackBtnMobile" class="attack-btn">⚔️</button>
+  </div>
+
+  <!-- Rashmi Powers Bar -->
+  <div id="rashmiPowers" class="rashmi-powers hidden">
+    <button class="power-btn" id="powerHeal" ontouchstart="usePower('heal')" onclick="usePower('heal')">
+      <span class="power-icon">💫</span>
+      <span class="power-label">Heal</span>
+      <div class="power-cd-overlay" id="cdHeal"></div>
+    </button>
+    <button class="power-btn" id="powerFreeze" ontouchstart="usePower('freeze')" onclick="usePower('freeze')">
+      <span class="power-icon">❄️</span>
+      <span class="power-label">Freeze</span>
+      <div class="power-cd-overlay" id="cdFreeze"></div>
+    </button>
+    <button class="power-btn" id="powerBlast" ontouchstart="usePower('blast')" onclick="usePower('blast')">
+      <span class="power-icon">💖</span>
+      <span class="power-label">Love Blast</span>
+      <div class="power-cd-overlay" id="cdBlast"></div>
+    </button>
+    <button class="power-btn" id="powerShield" ontouchstart="usePower('shield')" onclick="usePower('shield')">
+      <span class="power-icon">🛡️</span>
+      <span class="power-label">Shield</span>
+      <div class="power-cd-overlay" id="cdShield"></div>
+    </button>
   </div>
 
   <!-- Rashmi tap effect indicator -->

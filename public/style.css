@@ -821,3 +821,122 @@ canvas {
   from { transform: translate(-50%, -50%) scale(0.3); opacity: 1; }
   to { transform: translate(-50%, -50%) scale(2); opacity: 0; }
 }
+
+/* === RASHMI POWERS BAR === */
+.rashmi-powers {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 16px 20px;
+  background: linear-gradient(transparent, rgba(20, 5, 30, 0.85));
+}
+
+.power-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 16px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  font-family: var(--font-main);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(10px);
+  min-width: 70px;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.power-btn:active {
+  transform: scale(0.9);
+  background: rgba(255, 105, 180, 0.3);
+  border-color: var(--rose);
+}
+
+.power-btn.on-cooldown {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.power-icon {
+  font-size: 1.8rem;
+}
+
+.power-label {
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.power-cd-overlay {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 0%;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 0 0 14px 14px;
+  transition: height 0.3s linear;
+  pointer-events: none;
+}
+
+/* === MOBILE OPTIMIZATIONS === */
+@media (max-width: 768px) {
+  .game-title { font-size: 2.5rem; }
+  .title-names { font-size: 1.1rem; gap: 0.6rem; margin-bottom: 1.2rem; }
+  .role-buttons { gap: 10px; }
+  .btn-role { padding: 14px 20px; min-width: 140px; }
+  .role-emoji { font-size: 2rem; }
+  .role-name { font-size: 0.95rem; }
+
+  .hud-top { gap: 4px; }
+  .health-container { font-size: 1.2rem; gap: 2px; }
+  .score-display { font-size: 0.85rem; padding: 3px 8px; }
+  .wave-display { font-size: 0.75rem; padding: 3px 10px; }
+  .btn-gift { font-size: 0.8rem; padding: 6px 12px; }
+  .heal-meter-container { margin-top: 4px; }
+  .heal-meter-label { font-size: 0.65rem; }
+
+  .rashmi-hint { font-size: 0.7rem; padding: 3px 8px; }
+
+  .dialogue-popup { bottom: 22%; }
+  .dialogue-content { padding: 10px 16px; max-width: 280px; }
+  .dialogue-text { font-size: 0.85rem; }
+
+  .shop-panel { padding: 1.2rem; max-width: 340px; }
+  .shop-title { font-size: 1.5rem; }
+  .gift-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .gift-emoji { font-size: 1.5rem; }
+  .gift-item { padding: 10px 6px; }
+
+  .joystick-base { width: 90px; height: 90px; }
+  .joystick-thumb { width: 36px; height: 36px; }
+  .attack-btn { width: 65px; height: 65px; font-size: 1.6rem; }
+
+  .power-btn { padding: 10px 12px; min-width: 60px; border-radius: 14px; }
+  .power-icon { font-size: 1.5rem; }
+  .power-label { font-size: 0.55rem; }
+
+  .cutscene-emoji { font-size: 3.5rem; }
+  .cutscene-text { font-size: 1.3rem; max-width: 280px; }
+
+  .room-code-display span:first-child { font-size: 1.8rem; letter-spacing: 6px; }
+  .room-input { font-size: 1.5rem; max-width: 190px; }
+}
+
+@media (max-width: 380px) {
+  .power-btn { padding: 8px 8px; min-width: 52px; }
+  .power-icon { font-size: 1.3rem; }
+  .rashmi-powers { gap: 8px; padding: 8px 10px 16px; }
+}
+

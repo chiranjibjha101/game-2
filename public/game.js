@@ -26,6 +26,15 @@ const GIFT_MESSAGES = {
 const GIFT_COSTS = {flower:50,chocolate:100,hug:150,kiss:200,lovenote:250};
 const GIFT_HEAL = {flower:8,chocolate:12,hug:18,kiss:22,lovenote:30};
 
+// === RASHMI POWERS ===
+const POWERS = {
+  heal:   {cd:600,  dur:0,   label:'Heal restores 1 heart! 💫'},
+  freeze: {cd:900,  dur:180, label:'All germs frozen! ❄️'},
+  blast:  {cd:1200, dur:0,   label:'Love Blast! All germs damaged! 💖'},
+  shield: {cd:720,  dur:300, label:'Shield protects Rashmi! 🛡️'}
+};
+let powerCooldowns = {heal:0, freeze:0, blast:0, shield:0};
+
 // === GAME STATE ===
 let W, H, role = null, roomCode = null;
 let game = null;
@@ -36,12 +45,12 @@ function initState() {
     germsToSpawn:5, germSpeed:1, spawnTimer:0, spawnInterval:90,
     dayTime:0, protectStreak:0,
     rahul:{x:0,y:0,vx:0,vy:0,attacking:false,atkTimer:0,atkCooldown:0,frame:0,dir:1,boosted:0},
-    rashmi:{x:0,y:0,health:3,maxHealth:3,emotion:'happy',emotionTimer:0,frame:0,invuln:0},
+    rashmi:{x:0,y:0,health:3,maxHealth:3,emotion:'happy',emotionTimer:0,frame:0,invuln:0,shieldTimer:0},
     germs:[], particles:[], floatingTexts:[], dialogueTimer:0,
     secrets:[], bgStars:[], bgClouds:[], bgHearts:[],
     keys:{}, touch:{active:false,sx:0,sy:0,mx:0,my:0,atk:false},
     isMobile: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent),
-    time:0, lastMsg:0, germIdCounter:0
+    time:0, lastMsg:0, germIdCounter:0, freezeTimer:0
   };
 }
 
@@ -122,6 +131,7 @@ socket.on('gameState', state => {
   game.dayTime = state.d;
   game.state = state.st;
   game.time = state.t;
+  if (state.ft !== undefined) game.freezeTimer = state.ft;
   // Sync new particles
   if (state.np) state.np.forEach(p => game.particles.push(p));
   if (state.nft) state.nft.forEach(ft => game.floatingTexts.push(ft));
@@ -140,8 +150,12 @@ socket.on('gameState', state => {
 // Rahul receives Rashmi's click actions
 socket.on('rashmiAction', action => {
   if (role !== 'rahul' || !game) return;
-  const ax = action.x * W, ay = action.y * H;
-  processRashmiAction(ax, ay, action.type);
+  if (action.type === 'power') {
+    processRashmiPower(action.power);
+  } else {
+    const ax = action.x * W, ay = action.y * H;
+    processRashmiAction(ax, ay, action.type);
+  }
 });
 
 // === PARTICLE SYSTEM ===
@@ -477,6 +491,83 @@ function processRashmiAction(ax, ay, type){
   }
 }
 
+// === RASHMI'S POWERS (processed on Rahul's client) ===
+function processRashmiPower(powerType) {
+  if (!game || game.state !== 'PLAYING') return;
+  const pw = POWERS[powerType];
+  if (!pw) return;
+
+  if (powerType === 'heal') {
+    game.rashmi.health = Math.min(game.rashmi.maxHealth, game.rashmi.health + 1);
+    game.healMeter = Math.min(100, game.healMeter + 10);
+    updateHealthUI();
+    spawnParticle(game.rashmi.x, game.rashmi.y, 'sparkle', 12);
+    spawnParticle(game.rashmi.x, game.rashmi.y, 'heart', 8);
+    spawnFloatingText(game.rashmi.x, game.rashmi.y - 25, 'HEALED! 💫', '#7BFFB7');
+    game.rashmi.emotion = 'love'; game.rashmi.emotionTimer = 120;
+    pendingDialogue = {e:'💫', t: pw.label};
+    showDialogue('💫', pw.label);
+  }
+  else if (powerType === 'freeze') {
+    game.freezeTimer = pw.dur;
+    game.germs.forEach(g => { g.frozen = true; g.origSpeed = g.speed; g.speed = 0; });
+    spawnParticle(W / 2, H / 2, 'sparkle', 15);
+    spawnFloatingText(W / 2, H / 3, 'FREEZE! ❄️', '#7BD4FF');
+    pendingDialogue = {e:'❄️', t: pw.label};
+    showDialogue('❄️', pw.label);
+  }
+  else if (powerType === 'blast') {
+    game.germs.forEach(g => {
+      g.hp -= 2;
+      spawnParticle(g.x, g.y, 'heart', 3);
+      if (g.hp <= 0) {
+        game.score += 10;
+        game.healMeter = Math.min(100, game.healMeter + 2);
+        spawnParticle(g.x, g.y, 'sparkle', 4);
+      }
+    });
+    game.germs = game.germs.filter(g => g.hp > 0);
+    spawnParticle(game.rashmi.x, game.rashmi.y, 'heart', 20);
+    spawnFloatingText(W / 2, H / 3, 'LOVE BLAST! 💖', '#FF69B4');
+    updateScoreUI();
+    pendingDialogue = {e:'💖', t: pw.label};
+    showDialogue('💖', pw.label);
+  }
+  else if (powerType === 'shield') {
+    game.rashmi.shieldTimer = pw.dur;
+    spawnParticle(game.rashmi.x, game.rashmi.y, 'sparkle', 8);
+    spawnFloatingText(game.rashmi.x, game.rashmi.y - 25, 'SHIELD! 🛡️', '#7EB8FF');
+    pendingDialogue = {e:'🛡️', t: pw.label};
+    showDialogue('🛡️', pw.label);
+  }
+}
+
+// === usePower (Rashmi's client) ===
+window.usePower = function(powerType) {
+  if (role !== 'rashmi' || !game || game.state !== 'PLAYING') return;
+  if (powerCooldowns[powerType] > 0) return;
+  powerCooldowns[powerType] = POWERS[powerType].cd;
+  socket.emit('rashmiAction', { type: 'power', power: powerType });
+  // Visual feedback
+  const btn = document.getElementById('power' + powerType.charAt(0).toUpperCase() + powerType.slice(1));
+  if (btn) btn.classList.add('on-cooldown');
+  showTapEffect(W / 2, H / 2);
+};
+
+function updatePowerCooldownsUI() {
+  ['heal','freeze','blast','shield'].forEach(p => {
+    if (powerCooldowns[p] > 0) powerCooldowns[p]--;
+    const pct = POWERS[p].cd > 0 ? (powerCooldowns[p] / POWERS[p].cd) * 100 : 0;
+    const overlay = document.getElementById('cd' + p.charAt(0).toUpperCase() + p.slice(1));
+    if (overlay) overlay.style.height = pct + '%';
+    const btn = document.getElementById('power' + p.charAt(0).toUpperCase() + p.slice(1));
+    if (btn) {
+      if (powerCooldowns[p] <= 0) btn.classList.remove('on-cooldown');
+      else btn.classList.add('on-cooldown');
+    }
+  });
+}
+
 // === GERM SPAWNING ===
 const GERM_TYPES=[
   {color:'#7BC950',color2:'#5DA038',speed:1,size:12,hp:1},
@@ -540,7 +631,10 @@ function update(){
   game.rashmi.y+=(game.rahul.y-game.rashmi.y)*0.04;
   game.rashmi.frame++;
   if(game.rashmi.invuln>0)game.rashmi.invuln--;
+  if(game.rashmi.shieldTimer>0)game.rashmi.shieldTimer--;
   if(game.rashmi.emotionTimer>0){game.rashmi.emotionTimer--;if(game.rashmi.emotionTimer<=0)game.rashmi.emotion='happy';}
+  // Unfreeze germs when timer expires
+  if(game.freezeTimer>0){game.freezeTimer--;if(game.freezeTimer<=0){game.germs.forEach(g=>{if(g.frozen){g.speed=g.origSpeed||1;g.frozen=false;}});}}
 
   game.spawnTimer++;
   if(game.spawnTimer>=game.spawnInterval&&game.waveGermCount<game.germsToSpawn){
@@ -563,13 +657,21 @@ function update(){
     const gdx=game.rashmi.x-g.x,gdy=game.rashmi.y-g.y,gd=Math.hypot(gdx,gdy);
     if(gd>1){g.x+=gdx/gd*g.speed;g.y+=gdy/gd*g.speed;}
     if(gd<25&&game.rashmi.invuln<=0){
-      game.rashmi.health--;game.rashmi.invuln=90;
-      game.rashmi.emotion='sad';game.rashmi.emotionTimer=120;game.protectStreak=0;
-      updateHealthUI();spawnParticle(game.rashmi.x,game.rashmi.y,'heart',3);
-      const msg=LOVE_MESSAGES[Math.floor(rand(0,LOVE_MESSAGES.length))];
-      showDialogue('🤗',msg); pendingDialogue={e:'🤗',t:msg};
-      g.hp=0;
-      if(game.rashmi.health<=0){gameOver();return;}
+      if(game.rashmi.shieldTimer>0){
+        // Shield absorbs the hit!
+        game.rashmi.shieldTimer=0; g.hp=0;
+        spawnParticle(game.rashmi.x,game.rashmi.y,'sparkle',10);
+        spawnFloatingText(game.rashmi.x,game.rashmi.y-20,'Shield blocked! 🛡️','#7EB8FF');
+        game.rashmi.invuln=30;
+      } else {
+        game.rashmi.health--;game.rashmi.invuln=90;
+        game.rashmi.emotion='sad';game.rashmi.emotionTimer=120;game.protectStreak=0;
+        updateHealthUI();spawnParticle(game.rashmi.x,game.rashmi.y,'heart',3);
+        const msg=LOVE_MESSAGES[Math.floor(rand(0,LOVE_MESSAGES.length))];
+        showDialogue('🤗',msg); pendingDialogue={e:'🤗',t:msg};
+        g.hp=0;
+        if(game.rashmi.health<=0){gameOver();return;}
+      }
     }
     if(game.rahul.attacking&&Math.hypot(game.rahul.x-g.x,game.rahul.y-g.y)<atkRange){
       g.hp--; if(g.hp<=0){
@@ -607,8 +709,9 @@ function update(){
   if(sendStateCounter%2===0){
     socket.emit('gameState',{
       r:{x:game.rahul.x,y:game.rahul.y,frame:game.rahul.frame,attacking:game.rahul.attacking,dir:game.rahul.dir,boosted:game.rahul.boosted},
-      m:{x:game.rashmi.x,y:game.rashmi.y,frame:game.rashmi.frame,emotion:game.rashmi.emotion,health:game.rashmi.health,maxHealth:game.rashmi.maxHealth,invuln:game.rashmi.invuln,emotionTimer:game.rashmi.emotionTimer},
-      g:game.germs.map(g=>({x:g.x,y:g.y,size:g.size,color:g.color,color2:g.color2,wobble:g.wobble,hp:g.hp,slowed:g.slowed})),
+      m:{x:game.rashmi.x,y:game.rashmi.y,frame:game.rashmi.frame,emotion:game.rashmi.emotion,health:game.rashmi.health,maxHealth:game.rashmi.maxHealth,invuln:game.rashmi.invuln,emotionTimer:game.rashmi.emotionTimer,shieldTimer:game.rashmi.shieldTimer},
+      g:game.germs.map(g=>({x:g.x,y:g.y,size:g.size,color:g.color,color2:g.color2,wobble:g.wobble,hp:g.hp,slowed:g.slowed,frozen:g.frozen})),
+      ft:game.freezeTimer,
       s:game.score,h:game.healMeter,w:game.wave,d:game.dayTime,st:game.state,t:game.time,
       np:newParticles.length?newParticles:undefined,
       nft:newFloats.length?newFloats:undefined,
@@ -622,8 +725,32 @@ function render(){
   ctx.clearRect(0,0,W,H);
   drawBackground();
   if(game.state==='PLAYING'||game.state==='GIFT_SHOP'||game.state==='CUTSCENE'){
-    game.germs.forEach(drawGerm);
+    // Freeze overlay
+    if(game.freezeTimer>0){
+      ctx.fillStyle='rgba(100,200,255,0.06)';
+      ctx.fillRect(0,0,W,H);
+    }
+    game.germs.forEach(g=>{
+      drawGerm(g);
+      if(g.frozen){
+        ctx.save();ctx.globalAlpha=0.4;
+        ctx.fillStyle='rgba(100,200,255,0.3)';
+        ctx.beginPath();ctx.arc(g.x,g.y,g.size+6,0,Math.PI*2);ctx.fill();
+        ctx.restore();
+      }
+    });
     drawRashmi(game.rashmi.x,game.rashmi.y,game.rashmi.frame,game.rashmi.emotion);
+    // Shield bubble around Rashmi
+    if(game.rashmi.shieldTimer>0){
+      const sa=0.25+Math.sin(game.time*0.1)*0.1;
+      ctx.save();
+      ctx.strokeStyle=`rgba(126,184,255,${sa})`;
+      ctx.lineWidth=3;
+      ctx.beginPath();ctx.arc(game.rashmi.x,game.rashmi.y,35+Math.sin(game.time*0.08)*3,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle=`rgba(126,184,255,${sa*0.2})`;
+      ctx.beginPath();ctx.arc(game.rashmi.x,game.rashmi.y,35,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+    }
     drawRahul(game.rahul.x,game.rahul.y,game.rahul.frame,game.rahul.attacking,game.rahul.dir);
     drawParticles();
     ctx.save();
@@ -698,7 +825,11 @@ function startGameInternal(){
   game.state='PLAYING';
   initBg();
   document.getElementById('hud').classList.remove('hidden');
-  if(role==='rashmi') document.getElementById('rashmiHint').classList.remove('hidden');
+  if(role==='rashmi'){
+    document.getElementById('rashmiHint').classList.remove('hidden');
+    document.getElementById('rashmiPowers').classList.remove('hidden');
+    powerCooldowns={heal:0,freeze:0,blast:0,shield:0};
+  }
   if(role==='rahul'&&game.isMobile) document.getElementById('mobileControls').classList.remove('hidden');
   updateHealthUI();updateScoreUI();
   document.getElementById('waveDisplay').textContent='Wave 1';
@@ -716,11 +847,11 @@ function gameLoop(){
       game.particles=game.particles.filter(p=>p.life>0);
       game.floatingTexts.forEach(ft=>{ft.y+=ft.vy;ft.life-=0.015;});
       game.floatingTexts=game.floatingTexts.filter(ft=>ft.life>0);
-      // Animate background locally
       game.bgClouds.forEach(c=>{c.x+=c.sp;if(c.x>W+c.w)c.x=-c.w;});
       game.bgHearts.forEach(h=>{h.y-=h.sp;if(h.y<-20){h.y=H+20;h.x=rand(0,W);}});
       game.bgStars.forEach(s=>{s.tw+=0.03;});
       if(game.dialogueTimer>0){game.dialogueTimer--;if(game.dialogueTimer<=0)hideDialogue();}
+      updatePowerCooldownsUI();
     }
     render();
   }
