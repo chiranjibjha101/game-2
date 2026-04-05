@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="description" content="Love Shield - A multiplayer romantic game where Rahul protects Rashmi from germs with love">
+  <title>Love Shield 💕 | Rahul & Rashmi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Title / Role Selection Screen -->
+  <div id="titleScreen" class="overlay">
+    <div class="title-content">
+      <div class="title-hearts">💕</div>
+      <h1 class="game-title">Love Shield</h1>
+      <p class="game-subtitle">A multiplayer game of love & protection</p>
+      <div class="title-names">
+        <span class="name-rahul">Rahul</span>
+        <span class="name-amp">&</span>
+        <span class="name-rashmi">Rashmi</span>
+      </div>
+      <div class="role-buttons">
+        <button class="btn-role btn-rahul" onclick="selectRole('rahul')">
+          <span class="role-emoji">🛡️</span>
+          <span class="role-name">Play as Rahul</span>
+          <span class="role-desc">Move & fight germs</span>
+        </button>
+        <button class="btn-role btn-rashmi" onclick="selectRole('rashmi')">
+          <span class="role-emoji">💖</span>
+          <span class="role-name">Play as Rashmi</span>
+          <span class="role-desc">Tap to help & heal</span>
+        </button>
+      </div>
+      <p class="title-note">Get well soon, Rashmi! ❤️</p>
+    </div>
+  </div>
+
+  <!-- Room Screen -->
+  <div id="roomScreen" class="overlay hidden">
+    <div class="room-panel">
+      <div id="roomCreate" class="hidden">
+        <h2 class="room-title">🛡️ Waiting for Rashmi...</h2>
+        <p class="room-subtitle">Share this code with Rashmi:</p>
+        <div class="room-code-display">
+          <span id="roomCodeText">-----</span>
+          <button class="btn-copy" onclick="copyCode()">📋</button>
+        </div>
+        <div class="loader-dots"><span>.</span><span>.</span><span>.</span></div>
+        <p class="room-hint">She enters this code on her device</p>
+      </div>
+      <div id="roomJoin" class="hidden">
+        <h2 class="room-title">💖 Join Rahul's Game</h2>
+        <p class="room-subtitle">Enter the room code:</p>
+        <input id="roomCodeInput" class="room-input" type="text" maxlength="5" placeholder="XXXXX" autocomplete="off">
+        <p id="joinError" class="join-error hidden"></p>
+        <button class="btn-primary" onclick="joinRoom()">
+          <span>Join Game</span><span class="btn-hearts">💕</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-left">
+        <div id="healthDisplay" class="health-container"><span>❤️</span><span>❤️</span><span>❤️</span></div>
+        <div id="scoreDisplay" class="score-display">
+          <span class="score-icon">💖</span><span id="scoreValue">0</span>
+        </div>
+      </div>
+      <div class="hud-center">
+        <div id="waveDisplay" class="wave-display">Wave 1</div>
+        <div id="partnerStatus" class="partner-status">🟢 Connected</div>
+      </div>
+      <div class="hud-right">
+        <button id="giftShopBtn" class="btn-gift" onclick="toggleGiftShop()">🎁 Gifts</button>
+      </div>
+    </div>
+    <div class="heal-meter-container">
+      <div class="heal-meter-label">💝 Love Meter</div>
+      <div class="heal-meter-track"><div id="healMeterFill" class="heal-meter-fill"></div></div>
+    </div>
+    <div id="rashmiHint" class="rashmi-hint hidden">Tap germs to weaken 👆 | Tap Rahul to boost 💪</div>
+  </div>
+
+  <!-- Gift Shop -->
+  <div id="giftShop" class="overlay hidden">
+    <div class="shop-panel">
+      <h2 class="shop-title">🎁 Gift Shop</h2>
+      <p class="shop-subtitle">Show your love to Rashmi!</p>
+      <div class="shop-balance"><span class="score-icon">💖</span><span id="shopBalance">0</span></div>
+      <div class="gift-grid">
+        <button class="gift-item" onclick="buyGift('flower')"><span class="gift-emoji">🌸</span><span class="gift-name">Flowers</span><span class="gift-cost">💖 50</span></button>
+        <button class="gift-item" onclick="buyGift('chocolate')"><span class="gift-emoji">🍫</span><span class="gift-name">Chocolates</span><span class="gift-cost">💖 100</span></button>
+        <button class="gift-item" onclick="buyGift('hug')"><span class="gift-emoji">🤗</span><span class="gift-name">Hugs</span><span class="gift-cost">💖 150</span></button>
+        <button class="gift-item" onclick="buyGift('kiss')"><span class="gift-emoji">😘</span><span class="gift-name">Kisses</span><span class="gift-cost">💖 200</span></button>
+        <button class="gift-item" onclick="buyGift('lovenote')"><span class="gift-emoji">💌</span><span class="gift-name">Love Note</span><span class="gift-cost">💖 250</span></button>
+      </div>
+      <button class="btn-close" onclick="toggleGiftShop()">Back to Game</button>
+    </div>
+  </div>
+
+  <!-- Dialogue Popup -->
+  <div id="dialoguePopup" class="dialogue-popup hidden">
+    <div class="dialogue-content">
+      <span id="dialogueEmoji" class="dialogue-emoji">💕</span>
+      <p id="dialogueText" class="dialogue-text"></p>
+    </div>
+  </div>
+
+  <!-- Secret Message -->
+  <div id="secretMessage" class="secret-message hidden">
+    <div class="secret-content">
+      <span class="secret-icon">✨</span>
+      <p id="secretText" class="secret-text"></p>
+      <span class="secret-icon">✨</span>
+    </div>
+  </div>
+
+  <!-- Cutscene Overlay -->
+  <div id="cutsceneOverlay" class="overlay hidden">
+    <div class="cutscene-content">
+      <div id="cutsceneEmoji" class="cutscene-emoji">💖</div>
+      <p id="cutsceneText" class="cutscene-text"></p>
+      <div class="cutscene-sparkles">✨💕✨</div>
+    </div>
+  </div>
+
+  <!-- Game Over -->
+  <div id="gameOverScreen" class="overlay hidden">
+    <div class="gameover-content">
+      <h2 class="gameover-title">Don't Worry! 💕</h2>
+      <p class="gameover-text">Rahul will always protect Rashmi!</p>
+      <div class="gameover-stats">
+        <p>Score: <span id="finalScore">0</span> 💖</p>
+        <p>Wave: <span id="finalWave">1</span></p>
+      </div>
+      <button class="btn-primary" onclick="restartGame()"><span>Try Again Together</span><span class="btn-hearts">💪</span></button>
+    </div>
+  </div>
+
+  <!-- Mobile Controls (Rahul only) -->
+  <div id="mobileControls" class="mobile-controls hidden">
+    <div id="joystickArea" class="joystick-area">
+      <div id="joystickBase" class="joystick-base"><div id="joystickThumb" class="joystick-thumb"></div></div>
+    </div>
+    <button id="attackBtnMobile" class="attack-btn">⚔️</button>
+  </div>
+
+  <!-- Rashmi tap effect indicator -->
+  <div id="tapEffect" class="tap-effect hidden"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
